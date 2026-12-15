@@ -1,32 +1,40 @@
 name: HYROX Ticket Check
 
 on:
-  push:
-    branches: [ main ]
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch:
-  
+
 jobs:
   check-stock:
     runs-on: ubuntu-latest
+    timeout-minutes: 310
     steps:
-      - name: Check HYROX Vancouver Spectator Ticket
+      - name: Poll Every 2 Minutes for 5 Hours
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           URL="https://ca.hyrox.com/checkout/hyrox-vancouver-season-26-27-3rygql"
           TICKET_ID="6a3d15c3193dfac5e197021d"
           NTFY_TOPIC="hyrox-van-spectator-9482x"
 
-          HTML=$(curl -s -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" "$URL")
-          STOCK=$(echo "$HTML" | grep -oP "\"id\":\"$TICKET_ID\",\"v\":-?\d+" | grep -oP -- '-?\d+$')
+          # 150 checks x 2 minutes = 5 hours per run
+          for i in $(seq 1 150); do
+            HTML=$(curl -s -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" "$URL")
+            STOCK=$(echo "$HTML" | grep -oP "\"id\":\"$TICKET_ID\",\"v\":-?\d+" | grep -oP -- '-?\d+$')
 
-          echo "Current v value: ${STOCK:-not_found}"
+            echo "[$(date -u +%H:%M:%S)] Check $i/150 - v=${STOCK:-not_found}"
 
-          if [ -n "$STOCK" ] && [ "$STOCK" -gt 0 ]; then
-            curl -s \
-              -H "Title: HYROX Sunday Spectator Available!" \
-              -H "Priority: urgent" \
-              -H "Click: $URL" \
-              -d "Stock is now v=$STOCK. Tap to open checkout immediately." \
-              "https://ntfy.sh/$NTFY_TOPIC"
-          fi
+            if [ -n "$STOCK" ] && [ "$STOCK" -gt 0 ]; then
+              curl -s \
+                -H "Title: HYROX Sunday Spectator Available!" \
+                -H "Priority: urgent" \
+                -H "Click: $URL" \
+                -d "Stock is now v=$STOCK. Tap to open checkout immediately." \
+                "https://ntfy.sh/$NTFY_TOPIC"
+              sleep 120
+            fi
+
+            sleep 120
+          done
+
+          # Trigger the next 5-hour loop automatically
+          gh workflow run check.yml --repo "${{ github.repository }}"
