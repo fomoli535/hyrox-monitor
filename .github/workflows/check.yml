@@ -19,7 +19,7 @@ jobs:
           # Format: "TICKET_ID|Friendly Name"
           TICKETS=(
             "6a3d15c3193dfac5e197021d|SPECTATOR Sunday"
-            "6a3d15c3193dfac5e1970219|SPECTATOR Friday
+            "6a3d15c3193dfac5e1970219|SPECTATOR Friday"
           )
 
           # Send one startup test message when the workflow launches
